@@ -539,6 +539,25 @@ function bySlug(protocols: SnapshotProtocol[]): Map<string, SnapshotProtocol> {
   return new Map(protocols.map((p) => [p.slug, p]));
 }
 
+/**
+ * The board's published invariants, checked before the board leaves the model: every row's
+ * range strictly brackets its point estimate, its launch odds sit inside the model's stated
+ * clamp, its farm plan holds exactly six steps, and its farm verdict is labelled. A violation
+ * is a model bug, not bad data, so this throws rather than reporting.
+ */
+export function assertBoardInvariants(board: BoardRow[], model: ModelConstants = MODEL): void {
+  for (const r of board) {
+    if (!(r.implied_low_usd < r.implied_value_usd && r.implied_value_usd < r.implied_high_usd)) {
+      throw new Error(`${r.slug}: implied range ${r.implied_low_usd} / ${r.implied_value_usd} / ${r.implied_high_usd} does not strictly widen`);
+    }
+    if (!(r.launch_probability >= model.launch_floor && r.launch_probability <= model.launch_cap)) {
+      throw new Error(`${r.slug}: launch probability ${r.launch_probability} outside [${model.launch_floor}, ${model.launch_cap}]`);
+    }
+    if (r.farm_steps.length !== 6) throw new Error(`${r.slug}: farm plan has ${r.farm_steps.length} steps, not 6`);
+    if (typeof r.farm.verdict !== 'string' || r.farm.verdict.length === 0) throw new Error(`${r.slug}: farm verdict is unlabelled`);
+  }
+}
+
 /** The protocols the board ranks, strongest first, with ranks 1..n. */
 export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardRow[] {
   const peers = peerMultiples(snapshot, model);
@@ -562,7 +581,7 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
 
   const scored = [...chosen.values()].map((p) => ({ p, v: impliedValue(p, snapshot.as_of, peers, model) }));
   scored.sort((a, b) => b.v.implied - a.v.implied || bySlugAsc(a.p.slug, b.p.slug));
-  return scored.map((s, i) => {
+  const rows = scored.map((s, i) => {
     const probability = launchProbability(s.p, snapshot.as_of, stats, model);
     const plan = farmPlan(s.p, s.v.age);
     return {
@@ -598,6 +617,8 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
       farm: farmEconomics(plan, s.v.implied, probability, model),
     };
   });
+  assertBoardInvariants(rows, model);
+  return rows;
 }
 
 /** A step as one string within the gate's 20..600 characters: the action, then its cost and time. */
