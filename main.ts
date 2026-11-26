@@ -7,7 +7,10 @@
 //
 // The model in one line: implied value = TVL x the market-cap/TVL multiple the snapshot's tokenised
 // protocols in the same category already trade at, adjusted for 7-day growth, for how long the
-// protocol has run with no token, and for how many chains it reaches. No name is special-cased.
+// protocol has run with no token, and for how many chains it reaches. radar-2 publishes that value
+// as a range whose width comes from a held-out validation run against the snapshot's launched
+// protocols, adds per-protocol token-launch odds from each category's launch record, and prices
+// every farm plan (fees, active hours, expected value per hour, verdict). No name is special-cased.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
@@ -86,5 +89,6 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEX
 
 process.stdout.write(
   `launch radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+    `launch radar: validation on ${radar.validation.launched_peers} launched peers: split-half typical error x${radar.validation.split_half.typical_multiplier} (${radar.validation.split_half.within_2x_pct}% within 2x), leave-one-category-out x${radar.validation.leave_one_category_out.typical_multiplier}, leave-one-protocol-out x${radar.validation.leave_one_protocol_out.typical_multiplier}; published range x/${radar.validation.range_multiplier}\n` +
     `launch radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
